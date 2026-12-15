@@ -1,0 +1,80 @@
+## Backtracking subset-sum via algebraic effects in Links.
+##
+## Effects:
+##   Choose(xs)  -- branch over xs; resumes with (chosen element, rest of list)
+##   Fail        -- abort this branch (Zero, never resumes)
+##
+## search returns its solution list normally when the target is reached.
+## The handlers collect or short-circuit those results.
+
+fun sum(xs) { fold_left(fun(a, x) { a + x }, 0, xs) }
+
+sig fail : forall a, e::Eff . () {Fail:Zero|e}-> a
+fun fail() { switch(do Fail) { } }
+
+## Generate all (element, rest) splits of a list
+fun splits(xs) {
+  switch (xs) {
+    case []        -> []
+    case z :: rest -> (z, rest) :: splits(rest)
+  }
+}
+
+## search returns reverse(acc) when sum matches, or calls fail()
+fun search(remaining, acc, target) {
+  if (sum(acc) == target) { reverse(acc) }
+  else {
+    switch (remaining) {
+      case []     -> fail()
+      case _ :: _ ->
+        var pair = do Choose(remaining);
+        search(pair.2, pair.1 :: acc, target)
+    }
+  }
+}
+
+## Handler 1: first solution (left-biased; stops at first Just)
+##   k : (Int, [Int]) -> Maybe([Int])
+##   The handler handles Fail too, so k(p) already gives Nothing on failure.
+fun run_first(xs, target)() {
+  handle(search(xs, [], target)) {
+    case sol            -> Just(sol)
+    case <Fail>         -> Nothing
+    case <Choose(ys) => k> ->
+      fun go(zs) {
+        switch (zs) {
+          case []        -> Nothing
+          case p :: rest ->
+            switch (k(p)) {
+              case Just(sol) -> Just(sol)
+              case Nothing   -> go(rest)
+            }
+        }
+      }
+      go(splits(ys))
+  }
+}
+
+## Handler 2: all solutions (multi-shot -- k called once per split)
+##   k : (Int, [Int]) -> [[Int]]
+fun run_all(xs, target)() {
+  handle(search(xs, [], target)) {
+    case sol              -> [sol]
+    case <Fail>           -> []
+    case <Choose(ys) => k> ->
+      concat(map(fun(p) { k(p) }, splits(ys)))
+  }
+}
+
+## Main
+{
+  var l = [5, 20, 35, 1, 0, 22, 8, 15, 45, 73, 90, 64];
+  print("First solution: ");
+  switch (run_first(l, 100)()) {
+    case Nothing   -> println("none")
+    case Just(sol) -> println(show(sol))
+  };
+  var solutions = run_all(l, 100)();
+  println("Total solutions: " ^^ intToString(length(solutions)));
+  iter(fun(s) { println(show(s)) }, solutions)
+}

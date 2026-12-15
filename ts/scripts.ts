@@ -1,13 +1,6 @@
 import "katex/dist/katex.css";
-import "@fontsource/ibm-plex-sans"
-import "@fontsource/ibm-plex-sans"
-import "@fontsource/ibm-plex-sans/500.css";
-import "@fontsource/ibm-plex-sans/500-italic.css";
-import "@fontsource/ibm-plex-serif"
-import "@fontsource/ibm-plex-serif/500.css";
-import "@fontsource/ibm-plex-serif/400-italic.css";
-import "@fontsource/ibm-plex-mono"
-import "@fontsource/ibm-plex-mono/500.css"
+import "@fontsource/fira-code"
+import "@fontsource/fira-code/500.css"
 
 // KaTeX
 document.addEventListener("DOMContentLoaded", async () => {

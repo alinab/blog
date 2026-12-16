@@ -1,0 +1,76 @@
+effect Fail : int list
+effect Choose : int list -> (int * int list)
+
+let rec sum = function
+  | []      -> 0
+  | x :: xs -> x + sum xs
+
+let rec splits = function
+  | []        -> []
+  | x :: rest -> (x, rest) :: splits rest
+
+let rec concat = function
+  | []        -> []
+  | xs :: xss -> xs @ concat xss
+
+let rec rev_aux acc = function
+  | []      -> acc
+  | x :: xs -> rev_aux (x :: acc) xs
+
+let rev xs = rev_aux [] xs
+
+let rec search remaining acc target =
+  if sum acc = target then rev acc
+  else match remaining with
+  | []  -> perform Fail
+  | _   ->
+      let (x, rest) = perform (Choose remaining) in
+      search rest (x :: acc) target
+
+let run_first = handler
+  | sol                  -> Some sol
+  | effect Fail _        -> None
+  | effect (Choose ys) k ->
+      let rec go = function
+        | []        -> None
+        | p :: rest ->
+            (match k p with
+             | Some _ as r -> r
+             | None         -> go rest)
+      in go (splits ys)
+
+let run_all = handler
+  | sol                  -> [sol]
+  | effect Fail _        -> []
+  | effect (Choose ys) k ->
+      let rec map f = function
+        | []      -> []
+        | x :: xs -> f x :: map f xs
+      in
+      concat (map k (splits ys))
+
+let rec print_ints = function
+  | []      -> ()
+  | x :: xs -> print x; print_string " "; print_ints xs
+
+let rec length = function
+  | []      -> 0
+  | _ :: xs -> 1 + length xs
+
+let l = [5; 20; 35; 1; 0; 22; 8; 15; 45; 73; 90; 64]
+
+let () =
+  match
+    with run_first handle
+      search l [] 100
+  with
+  | None     -> print_string "none\n"
+  | Some sol -> print_string "first: "; print_ints sol; print_string "\n"
+
+let () =
+  let all =
+    with run_all handle
+      search l [] 100
+  in
+  print_string (to_string (length all));
+  print_string " solutions\n"

@@ -17,3 +17,32 @@ code.sourceCode span.fu { color: #0838b1; }
 code.sourceCode span.re { }
 code.sourceCode span.er { color: red; font-weight: bold; }
 code.sourceCode span.cf { color: #AF00DB; }
+
+/* Line numbers for modern pandoc (3.x) .numberLines code blocks, which use
+   <pre class="numberSource"><code> with CSS-counter-based numbering, not the
+   <table class="sourceCode"><td class="lineNumbers"> format the rules above
+   are for.
+
+   This deliberately avoids pandoc's own recommended CSS (which pulls each
+   line leftward with `position: relative; left: -4em` so the counter can
+   fill the gap). That trick assumes plain block flow; this site lays out
+   article content in a CSS grid (see the `.article .sourceCode` grid-column
+   rules below), and the negative-offset approach did not render correctly
+   inside a grid cell. This version reserves its own gutter width with
+   `display: inline-block` instead of using negative positioning, which
+   should be unaffected by the surrounding layout. */
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { counter-increment: source-line; display: inline-block; width: 100%; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    display: inline-block; width: 2.5em; margin-right: 0.75em;
+    text-align: right; vertical-align: baseline;
+    border: none;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    color: #aaaaaa;
+  }
+pre.numberSource { border-left: 1px solid #aaaaaa; }

@@ -1,25 +1,28 @@
 ---
 title: "Effects are as effects do"
-date: 2026-12-15
-tags: [note, effects]
+date: 2026-12-17
+tags: [note, effects, fpl]
 katex: true
 live: true
 sidenotes: true
 ---
 
 I have been reading up programming language literature on effects for about a
-year now and still have some way to go on the details of how different languages
+year now and still have some way to go in figuring out the details of how different languages
 implement them. Programming languages with systems for managing effects have
-been around for years and rely on quite expressive effect
-systems for checking program execution and overall output.  
+been around for years and incorporate, in many cases, quite expressive effect
+systems for improving program correctness and efficiency.  
 
-At FP Launchpad, we recently concluded a week-long Winter School (I need to
-type out my notes for it too). A blog post by the team brought the term to the
-attention of a few attendees and they ended up asking me questions about the OCaml
-effect system in particular. Luckily, I had this half written, half worked-out
-post to polish. I promised them I would gather material for reading as well as
-put up a post that would, hopefully, help them understand effects and effect
-systems, in general, better.
+Last week at FP Launchpad, we hosted a week-long [Winter School](https://fplaunchpad.org/winter-school-2026/) (I need to
+type out my notes for it too). A blog post by the team brought the term
+"effects" to the
+attention of a few attendees and they ended up asking me questions on effects
+and in particular, the OCaml 5 effects system. Fortunately, I had this
+three-fourths-written post sitting around since October and the questions
+prompted me to
+finally finish it. The intent here is to start with explanations likely
+familiar to most programmers and then help build a sense of what effects can do in
+general along with a quick survey of the range of effect systems in real-world languages.
 
 ## What is (computational) state?
 
@@ -40,8 +43,8 @@ computes the `n`th number in the Fibonacci sequence, a fairly simple and
 familiar mathematical sequence for most programmers. Programs in languages like
 Python are sequences of commands; such programs are forms of the imperative
 paradigm in programming where sequences of statements tell a computing
-system to do something and as a consequence, act on its state. Now the question
-arises: for any computing system, what is state? Is the state of the entire system
+system to do something and, as a consequence, act on its state. A likely question
+from this definition can be: for any computing system, what is state? Is the state of the entire system
 referred to all the time? And when does the use of the term "effect" remain
 general enough and when does it narrow down to specific instances?
 
@@ -55,14 +58,15 @@ is set to `20`. Since `fib` calls itself, the recursive calls look up the same
 function definition. Each call gets its own frame on
 the call stack (a region of memory that keeps track of the function calls in a
 running program, one frame per call; it is a stack). Each frame has a different
-(decreasing) value for `n` until the final value of `fib(20)` is computed. So in
+(decreasing) value for `n` until the values of `fib(0)` and `fib(1)` are used to
+add up the chain of values in each of the calls. So in
 this case, what *is* the state? It is ***everything***: the
 state of the memory (the values stored in it), the state of the CPU (the current
 process it is running or is scheduled to run next), and the execution of the
-program in the parts of the machine closest to the CPU (registers e.g. the
+program in the parts of the machine closest to the CPU (registers e.g., the
 one that holds the address of the next instruction to run).
 
-But if we were to ***consider this program only***, the state **before** it ran was:
+But if we were to ***consider only this program in isolation***, the state **before** it ran was:
 
 - the program text (stored in a file on disk, which is loaded into memory when
   the program runs, or typed directly into an interpreter).
@@ -73,12 +77,11 @@ last statement (on line 9) is a call that runs `fib`.
 `fib(20)` is printed on the terminal or within the IDE that the program is running in.
 
 To try and keep the explanation simple, let's assume that this is the only
-program running on your or my computer; in which case, only one externally
+program running on your or my computer, in which case, only one externally
 visible thing changes: the terminal now shows a value that is the result of
 having run `fib`. (Internally, in the course of the CPU executing the program,
 memory has been allocated, call stack frames are pushed and popped, and `fib`
-was bound to a name, but ***none of that is observable to us from outside*** or
-has any direct bearing on the result(s) of the program being executed).
+was bound to a name, but ***none of that is observable to us from outside***.
 
 If `fib` were to be described using types:
 
@@ -108,7 +111,7 @@ separation logic[^separation-logic] specify which properties of program state
 (in this case, memory) should hold at various points in a running program (or
 multiple programs interacting with each other). Writing tests and building a
 model of a program that another piece of software can check for anomalies (model
-checking) are some of the tools used to reduce the chance that some state
+checking)[^model-checking] are some of the tools used to reduce the chance that some state
 reached when running programs causes something unexpected or untoward.
 
 [^program-logics]: Xavier Leroy, [Program Logics lecture notes](https://xavierleroy.org/CdF/2020-2021/) (Collège de France, 2020–2021).
@@ -116,14 +119,14 @@ reached when running programs causes something unexpected or untoward.
 [^separation-logic]: [Separation
     Logic](https://dl.acm.org/doi/epdf/10.1145/3211968) — a logic for reasoning
     about shared mutable data structures.
-[[add ranjit jhala's paper]]
+[^model-checking]: Jhala, R., & Majumdar, R. (2009). [Software Model Checking](https://dl.acm.org/doi/pdf/10.1145/1592434.1592438). *ACM Computing Surveys*, 41(4), 1–54.
 
 Functional languages such as Haskell differ. One difference is that values
-are bound to variables within a specific scope (e.g. let-bindings), and
+are bound to variables within a specific scope (e.g., let-bindings), and
 changing a value means a new binding has to be created with this newer value.
 For example, in the `let` expression below, `x` and `y` exist only in the body
-of `let` and `y` contains a modified value of the one in `x`, `x` itself remains
-the same:
+of `let` and `y` contains a modified value of the one in `x`; `x` itself does
+not change:
 
 ```{.haskell .numberLines}
 example :: Int
@@ -152,7 +155,7 @@ returns another integer, and its type says it performs no input/output while it
 does compute `n` recursively. `main` is a function that performs an action: it
 prints the output, and its type `IO ()` implies that running it changes the
 state by writing output (to the terminal or a file). Rich types in languages
-such as Haskell, Idris help describe the ways in which both the values and
+such as Haskell and Idris help describe the ways in which both the values and
 the state in a system can be changed via program execution.
 
 <!--For those interested in examples of types that describe stateful resources and operations:
@@ -222,20 +225,20 @@ let () = Printf.printf "Fib of %d is:" 20 (fib 20)
 ```
 
 In the OCaml code snippet, the effect of printing the value of `a` is invisible
-to the type checker (the type remains int -> int). In Haskell, the type system
+to the type checker (the type remains `int -> int`). In Haskell, the type system
 does capture that some `IO` action is being carried out within `fib` but has no
 more specificity (whether a value is being read or printed or something else).
-Languages with strong type systems ensure that values conform to intended types
+Languages with well-defined, static type systems ensure that values conform to intended types
 but cannot always capture computational effects using only these same systems.
 
 ## Lineages of effect systems
 
 Research into coming up with and building effect systems into programming
-languages is a decades old effort. Currently existing effect
-systems can be, broadly, categorized into two groups namely:
+languages is a decades-old effort. Currently existing effect
+systems can be, broadly, categorised into two groups, namely:
 
 - those which track effects as part of types in a language's type system
-  (Gifford & Lucassen, Talpin & Jouvelot)
+  (Gifford & Lucassen, Talpin & Jouvelot).
 - those with algebraic effect handlers (Plotkin & Pretnar, Bauer), where a
   special function called a handler intercepts effect calls (functions that ask
   for an effect to be carried out) and is responsible for (re)interpreting how they run.
@@ -243,7 +246,7 @@ systems can be, broadly, categorized into two groups namely:
 The original idea in Gifford and Lucassen's effect
 systems[^gifford-lucassen], and Talpin and
 Jouvelot's polymorphic extension[^talpin-jouvelot] of
-the same was to extend a language's type system so that function types name
+the same, was to extend a language's type system so that function types name
 ***both the value and the effect carried out during its execution***. This means
 when reading a memory reference or raising an exception or performing I/O, the
 effect is an extra annotation in the type signature itself and this extended
@@ -256,7 +259,7 @@ paper[^plotkin-power], which treats effects as algebraic operations, each
 described by an effect declaration (an abstract signature). Plotkin and Matija
 Pretnar later added the effect handler[^plotkin-pretnar] (a function that
 actually implements what the signature specifies). An operation like `read` or
-`print` is declared abstractly i.e. without
+`print` is declared abstractly i.e., without
 a definition of how it has to be carried out. It is the handler, a first-class
 function that intercepts an effect call. After the handler function has run,
 it can either resume the program that had been suspended when the effect handler
@@ -281,35 +284,35 @@ is needed, so that the jump can occur while ensuring that if so programmed,
 control can return to the point from which the jump occurred and the rest of the
 program may run as usual.
 
-One of the oldest control mechanisms for managing such is Scheme's `call/cc`
+One of the oldest control mechanisms for managing this is Scheme's `call/cc`
 (call-with-current-continuation, from the Scheme reports of the 1970s and
 80s), which captures **everything a program has left to do from the current
 point onward** as an ordinary, callable function. Invoking that captured
 continuation later can jump back into the program from literally anywhere in the
 same program; that captured continuation, which is just a function, now runs
 from that point. This makes continuations a very powerful feature used in
-languages to implement backtracking, concurrency, coroutines, but the same
+languages to implement backtracking, concurrency and coroutines etc. but the same
 freedom also makes it hard to reason about locally, as any piece of code can
 be resumed from or jumped to unexpectedly.
 
 Let's look at an example to make sense of this.
 
 <div class="center-image">
-<img src="/assets/images/call-cc-example.svg" alt="(+ 1 (call/cc (lambda (k) (+ 2 (k 3))))) evaluates to 4. Three boxes stacked top to bottom: (+ 1 _), marked as captured as k; call/cc(lambda k. _); and (+ 2 (k 3)). A dashed red arrow runs from the bottom box back up to the top box, labeled: (k 3) jumps straight out, discarding (+ 2 _).">
+<img src="/assets/images/call-cc-example.svg" alt="(+ 1 (call/cc (lambda (k) (+ 2 (k 3))))) evaluates to 4. Three boxes stacked top to bottom: (+ 1 _), marked as captured as k; call/cc(lambda k. _); and (+ 2 (k 3)). A dashed red arrow runs from the bottom box back up to the top box, labelled: (k 3) jumps straight out, discarding (+ 2 _).">
 </div>
 
 In the code snippet above, `(+ 2 (k 3))` gets abandoned, with control jumping
-straight back to `(+ 1 _)`. A trace through the code helps understand why:
+straight back to `(+ 1 _)`. A trace through the code helps us understand why:
 
 `call/cc` captures everything that has still to be executed right after it: here
 `(+ 1 _)`. The `call/cc` construct passes that captured snapshot to the lambda as its
-one argument (k). Calling `k` does **not**
+one argument (`k`). Calling `k` does **not**
 return control to where it was called; it jumps back to the `call/cc` site itself and replaces that whole expression with the value given. So `(k 3)` becomes `(+ 1 3)` directly as the pending `(+ 2 _)` around it never gets a turn to run.
 
 Danvy and Filinski's `shift`/`reset`[^danvy-filinski] (1990) added a delimiter to fix this:
 `reset` marks an explicit boundary in the code with `shift` only capturing
 the continuation up to that boundary, never beyond it; this makes the captured
-continuation a **delimited continuation** i.e. bounded by where `reset` was
+continuation a **delimited continuation** i.e., bounded by where `reset` was
 written, unlike `call/cc`.
 
 [^danvy-filinski]: Danvy, O., & Filinski, A. (1990). [Abstracting Control](https://doi.org/10.1145/91556.91622). *Proceedings of the 1990 ACM Conference on LISP and Functional Programming*.
@@ -340,10 +343,10 @@ is easier because:
 
 - handlers admit plain Hindley-Milner typing[^hindley-milner] whereas `shift`/`reset`
 need extended "answer-type"[^asai-kameyama] machinery since a `shift` operator's
-type depends on the type demanded by the `reset` surrounding it
+type depends on the type demanded by the `reset` surrounding it.
 
 - an effect handler's scope is delimited by the block of code defining the handler,
-unlike `call/cc`'s genuinely unbounded jumps, which make modular reasoning about code much harder[^kiselyov]
+unlike `call/cc`'s genuinely unbounded jumps, which make modular reasoning about code much harder.[^kiselyov]
 
 - handlers compose freely, because they correspond precisely to ***algebraic***
 effects or effects that can be combined as elements conforming to a system with
@@ -355,7 +358,7 @@ algebraic rules.
   composed matters and the combination of effects needs to be reordered every time
   a new effect is added to the stack, since each transformer must be explicitly
   lifted through all the others already in place. **This may not be easy to
-  internalize without some background of having programmed in Haskell and/or familiarity
+  internalise without some background in Haskell and/or familiarity
   with basic category theory. I do plan to put up posts for these soon.**
 
 [^hindley-milner]: For an introduction, see the [Hindley–Milner type system](https://en.wikipedia.org/wiki/Hindley%E2%80%93Milner_type_system) overview. The two original papers: Hindley, R. (1969). [The Principal Type-Scheme of an Object in Combinatory Logic](https://doi.org/10.1090/S0002-9947-1969-0253905-6). *Transactions of the American Mathematical Society*. Milner, R. (1978). [A Theory of Type Polymorphism in Programming](https://doi.org/10.1016/0022-0000(78)90014-4). *Journal of Computer and System Sciences*.
@@ -366,7 +369,7 @@ algebraic rules.
 
 Working with an example is always the easiest way for me to explain something as
 well as work through a problem to understand it, so let me try
-and craft a program that can showcase how using effects can be advantageous.
+to craft a program that can showcase how using effects can be advantageous.
 
 Let's take a list of numbers that contains elements between 0 and 99:
 `[5; 20 ; 35; 1 ; 0; 22; 8; 15; 45; 73; 90; 64]`. And let us make the program
@@ -408,7 +411,7 @@ is very expensive as the control flow diagram below shows:
 <img src="/assets/images/subset-sum-search-tree.svg" alt="A pruned trace of meet_sum's search for one subset of [5,20,35,1,0,22,8,15,45,73,90,64] summing to 100. The search dives in greedily (include 5, include 20), then tries including 35, which leads to 171 further calls that all fail. Backtracking to exclude 35 instead, it tries including 1, which leads to 145 further calls that all fail. Excluding 1 too, it continues including 0, 22, and 8, then tries including 15 (sum 70, dead end) before excluding 15 and including 45 instead, reaching sum 100 exactly and returning the solution {5,20,0,22,8,45}.">
 </div>
 
-Backtracking is expensive but on top of that: what if we want **all possible**
+Backtracking is expensive, and on top of that, what if we want **all possible**
 solutions from the list? The return type will have to be a list of lists when
 one or more solutions exist and an empty list when none exist. Now:
 
@@ -464,7 +467,7 @@ sum does not equal `100`, then an empty list `[]` is returned.
 A tree diagram showing the branching involved at each element:
 
 <div class="diagram-wide">
-<img src="/assets/images/subset-sum-all-solutions-tree.svg" alt="The all-solutions search over [5,20,35,1,0,22,8,15,45,73,90,64] with target 100. The first four decisions (on elements 5, 20, 35 and 1) are fully expanded, with every leaf reporting its real call count and solution count, in teal, or marked as a genuine dead end (0 solutions), in gray. One lineage, the include-5, exclude-20, exclude-35, exclude-1, exclude-0, include-22, exclude-8, exclude-15, exclude-45, include-73, exclude-90, exclude-64 branch, is traced all the way to an actual solution, shown in green: {5,22,73}, the shortest of the 16 solutions. Every count was measured by instrumenting the actual algorithm, not estimated.">
+<img src="/assets/images/subset-sum-all-solutions-tree.svg" alt="The all-solutions search over [5,20,35,1,0,22,8,15,45,73,90,64] with target 100. The first four decisions (on elements 5, 20, 35 and 1) are fully expanded, with every leaf reporting its real call count and solution count, in teal, or marked as a genuine dead end (0 solutions), in grey. One lineage, the include-5, exclude-20, exclude-35, exclude-1, exclude-0, include-22, exclude-8, exclude-15, exclude-45, include-73, exclude-90, exclude-64 branch, is traced all the way to an actual solution, shown in green: {5,22,73}, the shortest of the 16 solutions. Every count was measured by instrumenting the actual algorithm, not estimated.">
 </div>
 
 ## Making choice effectful
@@ -478,7 +481,8 @@ element from consideration changes the **result (only one for the first
 code version, many for the second one)**. If we were to put this in computational
 effect terms, the `choose` effect branches at each element of a list and
 continues an ongoing computation on the rest of the list. The outcome can be
-that the computation (sum up to a number) succeeds or fails.
+that the computation (sum up to a number) succeeds or fails, thus changing the
+values in memory and the final output of the program.
 
 Let's put these considerations to use in defining a few effects and types that can help
 check the resulting code. A point to note is that, in the convention of the
@@ -524,8 +528,8 @@ with effect systems (a few taken from a fairly comprehensive list) and try to un
 The following subsections list individual programming languages along
 with two specific years for each of them: the year in which the language was released
 and the year when an effect system was added to it. All code written in these
-subsections, except for the ones in OCaml and Koka, has been generated using
-`Claude Sonnet 5.5` and with attached notes on how to run them.
+subsections, except for the ones in OCaml and (partly) Koka, has been generated using
+`Claude Sonnet 5.5`, with attached notes on how to run them.
 
 ### FX and FX-87 (1986 / 1987)
 
@@ -548,8 +552,9 @@ Compiler) 9.6 added native delimited-continuation (`prompt#` and
 `control0#`)[^delim-primops] primops (primitive operations that provide a bridge
 between code and runtime instructions). Newer libraries are `eff`[^eff] and
 `bluefin`[^bluefin]; eff builds on delimited-continuation primops whereas
-Bluefin's `Eff` type is a wrapper around `Env -> IO a`. There are no effect *types* in
-the compiler itself beyond `IO`.
+Bluefin's `Eff` type is a wrapper around `Env -> IO a`. There is no separate
+effect system in the type checker as `IO`[^haskell-io] and `ST`[^haskell-st] are library types. Other
+effects, such as local state, are modelled by monads like `State`[^haskell-state] or `ST`.
 
 [^extensible-effects]: Kiselyov, O., Sabry, A., & Swords, C. (2013). [Extensible Effects: An Alternative to Monad Transformers](https://doi.org/10.1145/2503778.2503791). *Proceedings of the 2013 ACM SIGPLAN Symposium on Haskell*, 59–70.
 [^polysemy]: [`polysemy`](https://hackage.haskell.org/package/polysemy) — higher-order algebraic effect system for Haskell.
@@ -557,16 +562,18 @@ the compiler itself beyond `IO`.
 [^effectful]: [`effectful`](https://hackage.haskell.org/package/effectful) — effect system built on top of `IO` with low overhead and good performance.
 [^delim-primops]: GHC proposal [#0313](https://github.com/ghc-proposals/ghc-proposals/blob/master/proposals/0313-delimited-continuation-primops.rst) — `prompt#` and `control0#` are the delimited-continuation primops added in GHC 9.6.
 [^eff]: [`eff`](https://github.com/lexi-lambda/eff) — effect system by Alexis King built directly on the GHC delimited-continuation primops.
+[^haskell-st]: [Control.Monad.ST](https://hackage.haskell.org/package/base/docs/Control-Monad-ST.html) (Hackage, `base`), based on Launchbury and Peyton Jones, [Lazy Functional State Threads](https://doi.org/10.1145/178243.178246) (PLDI 1994).
+[^haskell-state]: [Control.Monad.State](https://hackage.haskell.org/package/mtl/docs/Control-Monad-State.html) (Hackage, `mtl`) and the [State Monad](https://wiki.haskell.org/State_Monad) page on the Haskell wiki.
 [^bluefin]: [`bluefin`](https://hackage.haskell.org/package/bluefin) — effect system by Tom Ellis using capabilities threaded through `IO`.
 
 ### OCaml 5 (1996 / 2022)
 
-OCaml manages effects via effect handlers, but they are untyped as the compiler
-does not statically track which effects a function performs or check that one is
-handled. The underlying mechanism for managing control flow for effects is the
-continuation, and in OCaml continuations are one-shot: if a continuation is
-resumed, it cannot be resumed a second time. Continuations not resumed may be dropped,
-leaking memory.
+OCaml manages effects via effect handlers but handlers are untyped as the compiler
+does not statically track which effects a function performs. The underlying
+mechanism for managing control flow for effects is the continuation, and in
+OCaml continuations are one-shot: if a continuation is
+resumed, it cannot be resumed a second time. Continuations not resumed are
+dropped, leaking memory.
 
 An effect is declared by extending the extensible variant type `Effect.t`. The
 type of the constructor records what the effect takes and what `perform` returns.
@@ -576,6 +583,172 @@ it may perform. `perform` calls an effect and the runtime searches the handlers
 enclosing the call on the call stack. An effect that the nearest handler does not
 match is forwarded to the next outer handler. If no handler matches, the program
 fails at runtime with `Effect.Unhandled`.
+
+Let's work through an example to see how effects and handlers work in the
+language; the programs are written below side-by-side.
+
+[**On the left**]{.underline}: The program has only two effects defined, `Fail` and
+`Succeed`. The `Effect.t` variant type is added to (`+=`) by both of these
+effects. `Fail` takes in a `list` and returns another; `Succeed` does the same.
+For a target sum of `100`, the search takes a list and passes it to a function
+`meet_sum` wrapped by `run_first`, a must, since the handlers in `run_first` are
+required for the effect calls in `meet_sum`. `run_first` is the function that contains the
+handlers for the two effects (lines `11` and `12`). Without it, the `perform` calls in
+the `meet_sum` function would not find the appropriate handlers and raise an
+`Effect.Unhandled` exception. `meet_sum` starts with `5` and for every list
+element whose addition to the existing sum does not exceed the target,
+`meet_sum`
+recurses with that element added to the sum. When the list has been used up (the
+`[]` case), `meet_sum` checks the sum:
+
+- if the accumulated sum is exactly `n`, it performs `Succeed`. In this first
+  version `Succeed` carries `l`, the empty rest of the list, so the handler
+  returns `Some []` and the numbers that were taken are lost.
+- if not, it performs `Fail`, and the handler for `Fail` returns `None`,
+  indicating that a solution could not be found on the current path. The search
+  never reconsiders an earlier choice or starts a new search from another
+  element in the list.
+
+[**On the right**]{.underline}: The corrected program has the following fixes:
+
+- an accumulator `acc` stores the taken elements. And `Succeed` now returns
+  the reversed value in this `acc` as the original list elements are accumulated in reverse.
+- the "take" branch runs inside its own handler `run_first`. If the branch
+  containing the current element `x` fails, then only that branch ends with a `None` unlike the
+  earlier version that ended the program. When that branch returns `None`, the
+  `None ->` arm of `match taken with` runs the "skip" branch, `meet_sum n sum acc xs`,
+  which carries on with the next element. The `acc` it passes holds the numbers
+  taken by the calls above it, so a solution found there still includes them.
+
+Below: A `|` marks a line that changed
+and a `>` marks a line that exists only in the fixed program. A line that only
+changed its indentation is also marked `|`:
+
+```{.ocaml .numberLines}
+First attempt                                                           Fixed program
+--------------------------------------------------------------------- | ---------------------------------------------------------------------
+open Effect                                                             open Effect
+
+type _ Effect.t += Fail: int list -> int list Effect.t                  type _ Effect.t += Fail: int list -> int list Effect.t
+type _ Effect.t += Succeed: int list -> int list Effect.t               type _ Effect.t += Succeed: int list -> int list Effect.t
+
+let run_first comp =                                                    let run_first comp =
+  match comp () with                                                      match comp () with
+  | acc -> Some acc                                                       | acc -> Some acc
+  | effect (Succeed l), k -> Some l                                       | effect (Succeed l), k -> Some l
+  | effect (Fail _), k -> None                                            | effect (Fail _), k -> None
+
+let rec meet_sum n sum l =                                            | let rec meet_sum n sum acc l =
+  match l with                                                            match l with
+  | [] -> if sum = n then perform (Succeed l)                         |   | [] -> if sum = n then perform (Succeed (List.rev acc))
+          else perform (Fail [])                                                  else perform (Fail [])
+  | x :: xs ->                                                            | x :: xs ->
+                                                                      >       let taken =
+      if sum + x <= n                                                 |         if sum + x <= n
+      then meet_sum n (sum + x) xs                                    |         then run_first (fun () -> meet_sum n (sum + x) (x :: acc) xs)
+      else meet_sum n sum xs                                          |         else None
+                                                                      >       in
+                                                                      >       (match taken with
+                                                                      >        | Some solution -> solution
+                                                                      >        | None -> meet_sum n sum acc xs)
+
+let () =                                                                let () =
+  let input_list = [5; 20 ; 35 ; 1 ; 0; 22; 8; 15; 45; 73; 90; 64] in     let input_list = [5; 20 ; 35 ; 1 ; 0; 22; 8; 15; 45; 73; 90; 64] in
+  match (run_first (fun () -> meet_sum 100 0 input_list)) with        |   match (run_first (fun () -> meet_sum 100 0 [] input_list)) with
+  | None -> print_endline "No solution found"                             | None -> print_endline "No solution found"
+  | Some answer -> List.iter (Printf.printf "%d ") answer                 | Some answer -> List.iter (Printf.printf "%d ") answer
+```
+
+The corrected program prints the first solution:
+
+```
+5 20 0 22 8 45
+```
+
+Neither `Fail` nor `Succeed` ever resumes its continuation, which is why this
+works with one-shot continuations. The search explores the alternatives itself and
+the handlers only receive the outcome.
+
+Both the first solution and every solution to the subset-sum problem can
+be obtained by simplifying the effects to:
+
+```{.ocaml .numberLines}
+open Effect
+open Effect.Deep
+
+type _ Effect.t += Succeed : int list -> unit Effect.t
+
+let rec meet_sum n sum acc l : unit =
+  match l with
+  | [] -> if sum = n then perform (Succeed (List.rev acc))
+  | x :: xs ->
+      if sum + x <= n then meet_sum n (sum + x) (x :: acc) xs;
+      meet_sum n sum acc xs
+
+let run_first (comp : unit -> unit) : int list option =
+  match comp () with
+  | () -> None
+  | effect (Succeed s), _ -> Some s
+
+let run_all comp : int list list =
+  let acc = ref [] in
+  match comp () with
+  | () -> List.rev !acc
+  | effect (Succeed s), k -> acc := s :: !acc; continue k ()
+
+let () =
+  let input_list = [5; 20; 35; 1; 0; 22; 8; 15; 45; 73; 90; 64] in
+  match run_first (fun () -> meet_sum 100 0 [] input_list) with
+  | None -> print_endline "No solution found"
+  | Some answer -> List.iter (Printf.printf "%d ") answer;
+  print_endline "";
+  let all_solns = run_all (fun () -> meet_sum 100 0 [] input_list) in
+  List.iter (fun x -> print_endline ""; List.iter (Printf.printf "%d ") x)
+  all_solns 
+```
+
+In this version, `Succeed` merely sends a successful list that is printed in
+the last line. `meet_sum` calculates sub-lists as usual but here only one effect
+is performed. The work of collecting the successful sub-lists differs between the two handlers:
+
+- `run_first` returns the first solution found (line 16)
+- `run_all` is more interesting here:
+  - The first `if` in `meet_sum` succeeding is a decision to add the element to
+    a sub-list. For every element in the list, whether or not it leads to a sum of `n`,
+    the next element of the list is tried in the line after (line 11).
+  - The accumulator `acc` stores every successful element in a single sub-list.
+  - `perform (Succeed (List.rev acc))` reverses the sub-list stored in the most
+    recent round and the handler adds it to another **internal** reference in `run_all`.
+  - Note that the `Effect.Deep` module has been opened at the start of this program; it provides `continue`.
+    The `match … with effect` syntax installs a deep handler, which stays in place while
+    nested effects, performed with `perform` and
+    resumed with `continue`, execute in the rest of the program run. When `comp ()`
+    finally matches with `()` (the deepest `continue ()` has nothing else to run within
+    `meet_sum`), `List.rev !acc` reverses the list of lists storing all possible
+    solutions and returns the list of solutions.
+  - There are 16 different continuations created in a single run of the program
+    and not one `k` resumed 16 times. Since OCaml
+    continuations can never be resumed more than once, this does not present a problem.
+  - Each continuation holds every waiting "skip" branch from that point in
+    execution and that is how `continue` lets the search carry on and backtrack with
+    no further code.
+  - The use of references is the cost paid for one-shot continuations as
+    they cannot be resumed more than once; the references need to be threaded throughout
+    `run_all` so that valid sub-lists are added without multi-shot resumption.
+
+The full program is [`choice.ml`](/assets/code/choice.ml) and OCaml 5.3 or later
+is required; the `effect` pattern syntax was added in that version. After
+[installing OCaml](https://ocaml.org/install),
+run it with `ocaml choice.ml`. It prints the first solution, followed by all 16
+solutions.
+
+For more OCaml 5 code to run, the tutorial *Concurrent Programming with Effect
+Handlers*[^ocaml-effects-tutorial] works through effects and handlers with
+exercises, and the `effects-examples` repository[^ocaml-effects-examples]
+has programs such as generators, schedulers and state.
+
+[^ocaml-effects-tutorial]: [Concurrent Programming with Effect Handlers](https://github.com/ocaml-multicore/ocaml-effects-tutorial) — tutorial and exercises in the `ocaml-multicore` GitHub organisation, originally written for CUFP 2017. Its README asks for OCaml 5.4.1 or later.
+[^ocaml-effects-examples]: [`effects-examples`](https://github.com/ocaml-multicore/effects-examples) — OCaml 5 example programs, including generators (`generator.ml`), schedulers (`sched.ml`) and state (`state.ml`).
 
 ### Scala (2004 / 2017)
 
@@ -600,10 +773,10 @@ for carrying out the side-effect but requires the capabilities for it to do so.[
 ### Links (2006 / 2016)
 
 The effect system added to the Links programming language[^links-paper] uses
-the underlying row-polymorphic type system and support for continuations. Links
-was designed for ease in building web-applications by providing
+an underlying row-polymorphic type system and support for continuations. Links
+was designed for ease in building web applications by providing
 a single language which could generate code for multiple tiers of
-web-applications: servers, clients, databases etc.
+web applications: servers, clients, databases etc.
 
 [^links-paper]: Hillerström, D., & Lindley, S. (2016). [Liberating Effects with Rows and Handlers](https://homepages.inf.ed.ac.uk/slindley/papers/links-effect.pdf). *TyDe*.
 
@@ -719,26 +892,46 @@ within the same handler. A solution is finally found and returned via `case sol`
   branch that results in a successful output.
 
 **Running this program.** Links has effect handlers switched off by default,
-so a plain run stops with the error "Handlers are not enabled". The full
-program is in [`choice-test.links`](/assets/code/choice-test.links). Run the
-program as `linx --enable-handlers choice-test.links` or `links --enable-handlers choice-test.links`, depending on your installation
+so a plain run stops with the error "Handlers are not enabled". You can
+download the full program as [`choice-test.links`](/assets/code/choice-test.links). Run the
+program as `linx --enable-handlers choice-test.links` or `links --enable-handlers choice-test.links`, depending on your installation.
 
 This prints the first solution (`[5, 20, 0, 22, 8, 45]`), then
 `Total solutions: 16` followed by all 16 solutions, the same ones the OCaml
 version produced. Tested with Links 0.9.9, where the interpreter is installed
 as `linx`.
 
+To learn Links handlers, Section 2 of the original paper[^links-paper] is a
+tutorial introduction to programming with handlers in Links, and Section 2 of
+*Effect handlers via generalised continuations*[^links-jfp] covers deep, shallow
+and parameterised handlers. The Links repository has a directory of handler
+examples[^links-handlers] with programs such as `choose.links`, `coins.links`,
+`nim.links` and `deep_state.links`. For the basics of the language itself, the
+`links-tutorial` repository[^links-tutorial] has small web-programming examples
+(these do not cover effect handlers).
+
+Links 0.9.8 changed the syntax of handlers[^links-changes]. Older examples,
+including code from before that release, write `case Op(params, resumption) -> …`
+and `case Return(x) -> …`. From 0.9.8 these are written
+`case <Op(params) => resumption> -> …` and `case x -> …`, and `->` is also accepted
+in place of `=>`. The program in this section uses the new syntax.
+
+[^links-jfp]: Hillerström, D., Lindley, S., & Atkey, R. (2020). [Effect handlers via generalised continuations](https://doi.org/10.1017/S0956796820000040). *Journal of Functional Programming*, 30, e5. Section 2 is a tutorial on modular effectful programming with deep, shallow and parameterised handlers.
+[^links-handlers]: [`examples/handlers`](https://github.com/links-lang/links/tree/master/examples/handlers) — handler examples in the Links repository, including `choose.links`, `coins.links`, `nim.links`, `deep_state.links` and `shallow_state.links`.
+[^links-tutorial]: [`links-tutorial`](https://github.com/links-lang/links-tutorial) — small tutorial programs for learning the basics of Links, with instructions on the repository wiki.
+[^links-changes]: [Links `CHANGES.md`](https://github.com/links-lang/links/blob/master/CHANGES.md) — release notes; the 0.9.8 entry, "New syntax for handlers", describes the change.
+
 ### Idris / Idris 2 (2007 / 2013)
 
 Edwin Brady's `Effects` library[^brady-effects] embeds algebraic effects as a
-DSL (Domain Specific Language) inside a dependently-typed host language (Idris): a program's type lists the effects it may perform and this list can be
+DSL (Domain-Specific Language) inside a dependently-typed host language (Idris): a program's type lists the effects it may perform and this list can be
 locally extended without disturbing the type of the whole program. Idris 2 carries the idea forward with `Control.App`[^control-app]
 (the `App`/`App1` types). The
 dependent types within the language let it track things a non-dependent host
 language can't, such as state indexed by type or precise resource usage. The
 limitation that does come up in an example such as subset-sum is that
 `Control.App` was designed around effects with one canonical interpretation
-(e.g. `State`, `Exception`,
+(e.g., `State`, `Exception`,
 `IO`) and different handlers for the same computation are not naturally
 expressible: one would have to use different interface implementations or fall
 back to the `List` monad directly, effectively using the list-based programs
@@ -755,11 +948,11 @@ system. The compiler infers and checks which exceptions a routine can raise
 type can be declared an effect and applied with `{.tags: [IO].}`)[^nim-tags],
 and enforces side-effect freedom (`func` / `{.noSideEffect.}`). Effects can be
 forbidden outright with `{.forbids: [...].}`[^nim-forbids] and `{.effects.}`
-makes the compiler print everything it inferred. Like the type-and-effect
+makes the compiler print everything it inferred. As in the type-and-effect
 tradition, annotations are fixed: tags are user-extensible but there are no
 handlers, so effects can be tracked and forbidden but not reinterpreted.
 
-[^nim-lang]: [Nim](https://nim-lang.org/) — a statically-typed compiled language with Python-like syntax.
+[^nim-lang]: [Nim](https://nim-lang.org/) — a statically typed compiled language with Python-like syntax.
 [^nim-raises]: [`.raises` pragma](https://nim-lang.org/docs/manual.html#effect-system-exception-tracking) — declares and checks which exceptions a procedure can raise.
 [^nim-tags]: [`.tags` pragma](https://nim-lang.org/docs/manual.html#effect-system-tag-tracking) — annotates a procedure with user-defined effect tags; the compiler propagates and checks them.
 [^nim-forbids]: [`.forbids` pragma](https://nim-lang.org/docs/manual.html#effect-system-tag-tracking) — prevents a procedure from calling any routine tagged with the listed effects.
@@ -774,8 +967,8 @@ into a state machine implementing the `Future` trait, which does nothing until
 the `await` keyword acts on it. A trait is a set of functions that one or more
 types can implement, an idea very similar to Haskell's typeclasses.
 
-Discussions of the initiative commonly cite five effect-like keywords: `async`,
-`const`, `try`, `unsafe`, and generators and a proposal to write a single function or trait
+Discussions of the initiative commonly cite five effect-like keywords (`async`,
+`const`, `try`, `unsafe` and generators), together with a proposal to write a single function or trait
 that is *generic or polymorphic* over them, letting the compiler monomorphise
 the right variant at each call site of an "effectful" function. A trait such as `Read` could then be written once and work in both sync
 and async contexts without the author having to maintain two copies.
@@ -783,7 +976,7 @@ and async contexts without the author having to maintain two copies.
 Generators produce a lazy sequence of values via `yield` one at a time as an
 `Iterator`, just as `async` blocks produce a `Future`.[^gen-blocks] The `gen` keyword is reserved in the Rust 2024 edition.
 
-Looking at the most recent updates on the GitHub repository, this is still in
+Judging by the most recent updates on the GitHub repository, this is still in
 the design and experimentation phase. Full implementation of the current design
 would mean polymorphism over a small, fixed
 set of compiler-supported keywords, definitely not a mechanism for defining or
@@ -822,7 +1015,7 @@ way languages such as Koka (shown next) or OCaml 5 do.
 
 ### Koka (2012 / 2014)
 
-[Koka](https://koka-lang.github.io/koka/doc/index.html) is a strongly-typed
+[Koka](https://koka-lang.github.io/koka/doc/index.html) is a strongly typed
 language with typed effects[^koka-row-types] via a type-and-effect system and effect handlers (described in
 2017[^koka-handlers]). The underlying type system is
 built on the idea of row polymorphism where multiple effects are combined in a
@@ -833,7 +1026,7 @@ performed by the function.
 [^koka-row-types]: Leijen, D. (2014). [Koka: Programming with Row Polymorphic Effect Types](https://doi.org/10.4204/EPTCS.153.8). *MSFP*.
 [^koka-handlers]: Leijen, D. (2017). [Type Directed Compilation of Row-Typed Algebraic Effects](https://doi.org/10.1145/3009837.3009872). *POPL*.
 
-Let's rewrite the sum-upto-100 program in it.
+Let's rewrite the subset-sum-to-100 program in it.
 
 ```{.koka .numberLines}
 // choose / fail / succeed, as a single bundled effect for backtracking search
@@ -944,9 +1137,18 @@ With a minor change in the function type from `div maybe<list<int>>` to
 `div list<list<int>>` and modifications to the handlers to return the correct
 types, the same `search` function is used to come up with a broader solution.
 
-The full program is in [`choice.kk`](/assets/code/choice.kk) and can print the output
-for one solution as well as all possible list subsets that sum up to `100` (run
+You can download the full program as [`choice.kk`](/assets/code/choice.kk). It can
+print the output for one solution as well as all possible list subsets that sum up to `100` (run
 the program with `koka -e choice.kk`).
+
+For more Koka code, the Koka book[^koka-book] has a chapter on effect handlers,
+and the compiler repository includes handler samples[^koka-samples]. The
+Effects Rosetta Stone[^rosetta-stone] has a binary-choice example in both Koka
+and Eff.
+
+[^koka-book]: Leijen, D. [The Koka Programming Language](https://koka-lang.github.io/koka/doc/book.html) — the language book; its section on effect handlers includes abstracting, combining and overriding handlers.
+[^koka-samples]: [`samples/handlers`](https://github.com/koka-lang/koka/tree/dev/samples/handlers) — handler examples in the Koka repository, such as `basic.kk`, `parser.kk`, `scoped.kk` and `nim.kk`.
+[^rosetta-stone]: [Effects and handlers Rosetta stone](https://github.com/effect-handlers/effects-rosetta-stone) — a collection of examples of programming with effects and handlers in various languages. Its [`simple-binary-choice`](https://github.com/effect-handlers/effects-rosetta-stone/tree/master/examples/simple-binary-choice) example has Eff and Koka versions.
 
 ### Eff (2012)
 
@@ -1051,9 +1253,9 @@ values created with the `handler` keyword and applied to a computation with the
   short-circuits on the first `Some`, `run_all` maps `k` over every split and
   concatenates the results.
 
-The complete program is at [subset-sum.eff](/assets/code/subset-sum.eff). After following the
+You can download the complete program as [subset-sum.eff](/assets/code/subset-sum.eff). After following the
 installation [instructions](https://github.com/matijapretnar/eff/#installation--usage),
-running it locally produces the following output:
+you will see the following output when you run it locally:
 
 ```{.ocaml .numberLines}
 val sum : int list -> int = <fun>
@@ -1073,6 +1275,14 @@ val () : unit = ()
 val () : unit = ()
 ```
 
+Pretnar's tutorial[^eff-handlers] is the foundational introduction to the ideas
+behind Eff. More Eff programs are in the `examples` directory of the Eff
+repository[^eff-examples]. `choice.eff` accompanies Section 6.1 of Bauer and
+Pretnar's paper[^bauer-pretnar], and the Rosetta Stone's binary-choice
+example[^rosetta-stone] also has an Eff version.
+
+[^eff-examples]: [`examples`](https://github.com/matijapretnar/eff/tree/master/examples) — example programs in the Eff repository, including `choice.eff`, `amb.eff`, `yield.eff` and `threads.eff`.
+
 [^eff-lang]: [Eff](https://www.eff-lang.org/)
 [^eff-handlers]: Pretnar, M. (2015). [An Introduction to Algebraic Effects and Handlers](https://www.eff-lang.org/handlers-tutorial.pdf). *ENTCS*. The foundational tutorial; Pretnar's earlier PhD thesis (2010) is the deeper formal treatment.
 
@@ -1080,12 +1290,12 @@ val () : unit = ()
 
 [Ante](https://antelang.org/) is a functional language with an unboxed-by-default
 memory layout. "Unboxed" means that values are stored in memory without extra
-indirection unless explicitly "boxed", improving run-time performance as a layer
+indirection unless explicitly "boxed", improving runtime performance as a layer
 of indirection for every memory allocation is removed. The effect system is
 compiled to continuations and, like OCaml 5, allows a handler
 to resume at most once.[^ante-effects] Ante is still actively developed and does not yet have a stable release, but it
 is one of the more thoughtfully designed entrants in the space of languages that
-treat effects as a first-class citizen from day one.
+treat effects as first-class citizens from day one.
 
 [^ante-effects]: Fecher, J. (2025). [Why Algebraic Effects?](https://antelang.org/blog/why_effects/) Ante blog. Notes that Ante, like OCaml, limits `resume` to being called at most once.
 
@@ -1099,7 +1309,7 @@ operations "commands". The paper "Do Be Do Be Do"[^frank-paper] describes the
 working of the bidirectional type-and-effect system.
 
 The notation `[Fail, Choose]` before a result type in a signature is an ability
-row, i.e. the set of effects the computation may perform. Angle brackets such
+row, i.e., the set of effects the computation may perform. Angle brackets such
 as `<Fail, Choose>` appear on a
 handler's argument type and in command patterns, where they extend the ability of
 the computation being handled. Nullary commands and suspended computations are
@@ -1155,6 +1365,12 @@ firstJust (p :: ps) f = case f p {
                           just s  -> just s
                         | nothing -> firstJust ps f }
 ```
+
+More Frank programs are in the `examples` directory of the Frank
+repository[^frank-examples], including `choice.fk`, an example of basic effect
+handlers that uses coin tossing.
+
+[^frank-examples]: [`examples`](https://github.com/frank-lang/frank/tree/master/examples) — Frank programs in the repository, including `choice.fk`, `polyChoice.fk`, `coroutines.fk` and `exception.fk`.
 
 [^frank-paper]: Lindley, S., McBride, C., & McLaughlin, C. (2017). [Do Be Do Be Do](https://arxiv.org/pdf/1611.09259). *POPL 2017*. Introduces Frank and its bidirectional type-and-effect system; the title puns on Frank Sinatra and the interleaving of do-notation with effect handling.
 
@@ -1273,7 +1489,7 @@ separately track or reason about where and how an effect is
 applied and what the program will do next. This is a major advantage of using
 such effect systems, on top of strong type systems. Effect types become
 declarative and the handlers do the work of actually carrying out the effect.
-They can be easily swapped to a different version with the overall type of the
+They can be easily swapped for a different version with the overall type of the
 effect remaining the same.
 
 This has been a whirlwind introduction to effects and a very quick survey of
@@ -1283,6 +1499,10 @@ I will work on putting some content on that soon.
 
 ## Acknowledgements
 
+I used Claude (Sonnet 5.5) to come up with the diagrams, check for errors in the
+language of the text and create the code samples for Frank, Links, Eff and,
+partly, Koka. The citations were added and checked using it too.
+
 ## Sources
 
 ### Background: logic, types and continuations
@@ -1290,6 +1510,7 @@ I will work on putting some content on that soon.
 - [Program Logics lecture notes (Leroy, Collège de France, 2020–2021)](https://xavierleroy.org/CdF/2020-2021/)
 - [Hoare Logic notes (Gordon, Cambridge)](https://www.cl.cam.ac.uk/archive/mjcg/HL/Notes/Notes.pdf)
 - [Separation Logic (O'Hearn, 2019)](https://dl.acm.org/doi/epdf/10.1145/3211968)
+- [Software Model Checking (Jhala & Majumdar, 2009)](https://dl.acm.org/doi/pdf/10.1145/1592434.1592438)
 - [Type and Effect Systems (Nielson & Nielson, 1999)](http://web.cs.ucla.edu/~palsberg/tba/papers/nielson-nielson-csd99.pdf)
 - [Integrating Functional and Imperative Programming (Gifford & Lucassen, 1986)](https://doi.org/10.1145/319838.319848)
 - [Polymorphic Type, Region and Effect Inference (Talpin & Jouvelot, 1992)](https://doi.org/10.1017/S0956796800000393)
@@ -1306,6 +1527,7 @@ I will work on putting some content on that soon.
 - [Handlers of Algebraic Effects (Plotkin & Pretnar, 2009)](https://doi.org/10.1007/978-3-642-00590-9_7)
 - [Programming with Algebraic Effects and Handlers (Bauer & Pretnar, 2015)](https://doi.org/10.1016/j.jlamp.2014.02.001)
 - [An Introduction to Algebraic Effects and Handlers (Pretnar, MFPS 2015)](https://www.eff-lang.org/handlers-tutorial.pdf)
+- [Effects and handlers Rosetta stone (GitHub)](https://github.com/effect-handlers/effects-rosetta-stone)
 
 ### Languages and libraries
 
@@ -1322,10 +1544,17 @@ I will work on putting some content on that soon.
 - [bluefin (Hackage)](https://hackage.haskell.org/package/bluefin)
 - [eff (GitHub, Alexis King)](https://github.com/lexi-lambda/eff)
 - [GHC proposal #0313: delimited continuation primops](https://github.com/ghc-proposals/ghc-proposals/blob/master/proposals/0313-delimited-continuation-primops.rst)
+- [`IO` in `System.IO` (Hackage, base)](https://hackage.haskell.org/package/base/docs/System-IO.html#t:IO)
+- [Control.Monad.ST (Hackage, base)](https://hackage.haskell.org/package/base/docs/Control-Monad-ST.html)
+- [Lazy Functional State Threads (Launchbury & Peyton Jones, 1994)](https://doi.org/10.1145/178243.178246)
+- [Control.Monad.State (Hackage, mtl)](https://hackage.haskell.org/package/mtl/docs/Control-Monad-State.html)
+- [State Monad (Haskell wiki)](https://wiki.haskell.org/State_Monad)
 
 **OCaml 5**
 
 - [OCaml manual: Effect handlers (one-shot restriction)](https://ocaml.org/manual/5.5/effects.html)
+- [Concurrent Programming with Effect Handlers (ocaml-effects-tutorial, GitHub)](https://github.com/ocaml-multicore/ocaml-effects-tutorial)
+- [effects-examples (GitHub)](https://github.com/ocaml-multicore/effects-examples)
 - [Retrofitting Effect Handlers onto OCaml](https://arxiv.org/pdf/2104.00250)
 - [Unhandled: a static checker for OCaml 5 (OCaml discuss)](https://discuss.ocaml.org/t/unhandled-a-static-checker-for-unhandled-effects-in-ocaml-5-and-a-negative-result/18474)
 
@@ -1345,6 +1574,10 @@ I will work on putting some content on that soon.
 
 - [Row-based Effect Types for Database Integration (Links)](https://www.research.ed.ac.uk/en/publications/row-based-effect-types-for-database-integration/)
 - [Liberating Effects with Rows and Handlers (Hillerström & Lindley, 2016)](https://homepages.inf.ed.ac.uk/slindley/papers/links-effect.pdf)
+- [Effect handlers via generalised continuations (Hillerström, Lindley & Atkey, 2020)](https://doi.org/10.1017/S0956796820000040)
+- [Links handler examples (GitHub)](https://github.com/links-lang/links/tree/master/examples/handlers)
+- [links-tutorial (GitHub)](https://github.com/links-lang/links-tutorial)
+- [Links release notes (CHANGES.md)](https://github.com/links-lang/links/blob/master/CHANGES.md)
 
 **Idris**
 
@@ -1376,11 +1609,14 @@ I will work on putting some content on that soon.
 - [Koka: Programming with Row Polymorphic Effect Types (Leijen, 2014)](https://doi.org/10.4204/EPTCS.153.8)
 - [Type Directed Compilation of Row-Typed Algebraic Effects (Leijen, 2017)](https://doi.org/10.1145/3009837.3009872)
 - [Koka documentation](https://koka-lang.github.io/koka/doc/index.html)
+- [The Koka Programming Language (book)](https://koka-lang.github.io/koka/doc/book.html)
+- [Koka handler samples (GitHub)](https://github.com/koka-lang/koka/tree/dev/samples/handlers)
 
 **Eff**
 
 - [Eff](https://www.eff-lang.org/)
 - [Eff: installation and usage](https://github.com/matijapretnar/eff/#installation--usage)
+- [Eff examples (GitHub)](https://github.com/matijapretnar/eff/tree/master/examples)
 
 **Ante**
 
@@ -1391,6 +1627,7 @@ I will work on putting some content on that soon.
 
 - [Do Be Do Be Do (Lindley, McBride & McLaughlin, 2017)](https://arxiv.org/pdf/1611.09259)
 - [Frank (GitHub)](https://github.com/frank-lang/frank)
+- [Frank examples (GitHub)](https://github.com/frank-lang/frank/tree/master/examples)
 
 **Effekt**
 
